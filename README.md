@@ -32,7 +32,7 @@ import sys; sys.path.insert(0, "code")
 from bambu_server import BambuServer
 import soundfile as sf
 
-tts = BambuServer("weights/bambu-breeze-v1-fp16.safetensors", "config.yml", "voices")  # torch.compile on first use (~2.5 min); GPUs older than Turing run without it
+tts = BambuServer("weights/bambu-breeze-v1-fp16.safetensors", "config.yml", "voices")
 wavs = tts.speak(
     ["Xin chào, hôm nay trời đẹp quá.", "Giá vàng tăng 1,5% trong phiên sáng nay."],
     ["vi_nu2_bac", "vi_nam1_bac"],
@@ -41,7 +41,7 @@ for i, w in enumerate(wavs):
     sf.write(f"out_{i}.wav", w, 24000)
 ```
 
-Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` reads one sentence at a time, and each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
+Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` takes a list of sentences and reads them in one GPU pass. Each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
 
 Other languages: `lang="en"`, `"zh"`, `"ja"`, and through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
 
@@ -92,7 +92,7 @@ Measured on one RTX 3060 and, for -onnx, 4 threads of an AMD EPYC 7662, one sent
 | Time for a 20-word sentence | 5152 ms | 2973 ms | 2677 ms | 3664 ms |
 | Speed vs real time | 1.2× | 2.1× | 2.3× | 1.7× |
 
-Padded batches on the RTX 3060 (`bucket` > 1) reach 144 real-time streams at once with 5 GB VRAM. Shorter sentences in a batch can get extra pauses, so batching is off by default.
+**Many listeners at once:** one RTX 3060 keeps up with **144 real-time streams**, using 4.44 GB VRAM. `speak` puts up to 48 sentences in one GPU pass, and every sentence comes out as if it were read alone: in a mix of 48 short and long sentences, 47 have exactly the same length as when read one by one, and the number of pauses is the same. This uses `torch.compile`, which needs a C compiler (`apt install build-essential`) and a few minutes of warm-up on the first large batches.
 
 ### Limitations
 

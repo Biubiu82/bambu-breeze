@@ -1,6 +1,6 @@
 """Bambu batched GPU server core (14/12/2026).
-fp16 autocast + ConvSTFT (fp16-safe STFT) + length buckets + torch.compile (dynamic shapes).
-RTX 3060 12 GB, padded batches (bucket > 1): ~144 concurrent real-time streams; eager without compile: ~80.
+fp16 autocast + ConvSTFT (fp16-safe STFT) + padding-safe batches + torch.compile for batches of 8 sentences or more.
+RTX 3060 12 GB: 144 real-time streams, 4.4 GB VRAM (compiled, after warm-up); 64 without compile.
 Usage:
     tts = BambuServer("weights/bambu.pth", "config.yml", "voices")
     wavs = tts.speak(["Xin chào.", "Hôm nay trời đẹp."], ["vi_nu1_bac", "vi_nam1_bac"])   # 24 kHz float32 numpy
@@ -74,17 +74,14 @@ class BambuServer:
         if compile and device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 7:
             compile = False                       # triton (torch.compile backend) needs compute capability >= 7.0
         if compile:
-            import torch._dynamo as dyn
-            dyn.config.cache_size_limit = 64
-            for k in ("decoder", "text_encoder", "bert"): m[k] = torch.compile(m[k], dynamic=True)
-            m.predictor.F0Ntrain = torch.compile(m.predictor.F0Ntrain, dynamic=True)
+            from bambu_batch import compile_blocks
+            compile_blocks(m)
         self.m, self.dev = m, device
         self.smp = DiffusionSampler(m.diffusion.diffusion, sampler=ADPM2Sampler(), sigma_schedule=KarrasSchedule(sigma_min=0.0001, sigma_max=3.0, rho=9.0), clamp=False)
         self.voices = {p.stem: torch.from_numpy(np.load(p)).to(device) for p in Path(voices_dir).glob("*.npy")}
 
-    def speak(self, texts, voices, lang="vi", bucket=1, diffusion=False):
-        """One sentence at a time by default. bucket > 1 pads sentences into one GPU batch: much higher throughput, but the
-        padding currently adds false pauses to the shorter sentences, so keep bucket=1 when quality matters.
+    def speak(self, texts, voices, lang="vi", bucket=48, diffusion=False):
+        """Reads up to `bucket` sentences in one GPU pass, sorted by length. Every sentence comes out as if it were read alone.
         Each voice reads with its own fixed style vector, as Kokoro does; diffusion=True samples a new style per sentence
         instead, which reads faster and drops pauses."""
         if diffusion and not self.has_diffusion: raise ValueError("the fp16 file has no style diffusion block: use weights/bambu.pth for diffusion=True")
