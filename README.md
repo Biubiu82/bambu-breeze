@@ -83,7 +83,7 @@ FLEURS recordings are read by volunteers and carry room noise, while Bambu's aud
 | Speed vs real time | 51.8× | 54.6× | 2.3× |
 | Peak memory | 752 MB VRAM | 750 MB VRAM | 737 MB RAM |
 | Load time | 6.5 s | 5.8 s | 1.04 s |
-| WER on FLEURS (both ASRs) | 1.45% | 1.49% | — |
+| WER on FLEURS (both ASRs) | 1.45% | 1.49% | 1.46% |
 
 Measured on one RTX 3060 and, for -onnx, 4 threads of an AMD EPYC 7662, one sentence at a time, median of 30 (GPU) or 10 (CPU) runs. WER here is one reading of the 347 sentences per version, same voices.
 
