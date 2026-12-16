@@ -5,12 +5,75 @@ Usage:
     tts = BambuServer("weights/bambu.pth", "config.yml", "voices")
     wavs = tts.speak(["Xin chào.", "Hôm nay trời đẹp."], ["vi_nu1_bac", "vi_nam1_bac"])   # 24 kHz float32 numpy
 """
-import os, sys, json
+import heapq, itertools, json, os, sys, threading, time
+from concurrent.futures import Future
+from dataclasses import dataclass, field
 from pathlib import Path
 import numpy as np, torch
 ROOT = Path(__file__).resolve().parent.parent
 ST2 = ROOT / "code" / "may_kokoro" / "st2"
 sys.path[:0] = [str(ST2), str(ROOT / "code" / "src"), str(ROOT / "code"), str(ROOT / "code" / "stubs")]
+
+
+SR, SPACE_ID = 24000, 16                          # 16 = " " in Kokoro's vocabulary
+
+
+@dataclass
+class Word:
+    text: str                                     # as spoken: "1,5%" comes out as "một phẩy năm phần trăm"
+    start: float                                  # seconds from the start of this sentence
+    end: float
+
+
+@dataclass
+class Result:
+    text: str
+    audio: np.ndarray                             # float32, 24 kHz
+    words: list = field(default_factory=list)     # predicted word times
+    offset: float = 0.0                           # where this sentence starts in the whole reading
+
+
+def encode_text(text, lang="vi"):
+    """-> (token ids, word index of each id, words)"""
+    if lang in ESPEAK_LANGS: ids = espeak_ids(text, lang); return ids, [0] * len(ids), [text]
+    from may_kokoro.tokens import encode_ids_words
+    return encode_ids_words(text, lang)
+
+
+def result(text, enc, out, offset=0.0):
+    ids, wof, words = enc; y, pd, hop = out; ends = np.cumsum(np.asarray(pd)) * hop / SR; spans = {}
+    for k, w in enumerate(wof):               # ids[k] is token k + 1: the sentence boundary comes first
+        if ids[k] == SPACE_ID: continue       # the pause after a word is not part of it
+        a, b = float(ends[k]), float(ends[k + 1]); lo, hi = spans.get(w, (a, b)); spans[w] = (min(lo, a), max(hi, b))
+    ws = [Word(words[w], round(a, 3), round(b, 3)) for w, (a, b) in sorted(spans.items()) if any(c.isalnum() for c in words[w])]
+    return Result(text, np.asarray(y), ws, round(offset, 3))
+
+
+class Batcher:
+    """Many callers, one GPU: every pass takes the most urgent sentences that are waiting and reads them together."""
+    def __init__(self, server, max_batch=12):
+        self.s, self.max_batch, self.heap, self.n, self.cv = server, max_batch, [], itertools.count(), threading.Condition()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def submit(self, ids, voice, speed=1.0, due=None):
+        """due: time.monotonic() at which the sentence is needed. -> Future of (audio, frames per token, samples per frame)"""
+        f = Future()
+        with self.cv: heapq.heappush(self.heap, (due or time.monotonic() + .3, next(self.n), ids, voice, speed, f)); self.cv.notify()
+        return f
+
+    def _loop(self):
+        from bambu_batch import synth_batch
+        while True:
+            with self.cv:
+                while not self.heap: self.cv.wait()
+                g = [heapq.heappop(self.heap) for _ in range(min(self.max_batch, len(self.heap)))]
+            g = [x for x in g if x[5].set_running_or_notify_cancel()]
+            if not g: continue
+            try:
+                out = synth_batch(self.s.m, self.s.smp, [x[2] for x in g], torch.stack([self.s.voices[x[3]] for x in g]), fp16=True, speed=[float(x[4]) for x in g], return_dur=True)
+                for x, y in zip(g, out): x[5].set_result(y)
+            except Exception as e:
+                for x in g: x[5].set_exception(e)
 
 
 class ConvSTFT(torch.nn.Module):
@@ -84,6 +147,22 @@ class BambuServer:
         """Once, before serving: compile for common batch sizes. Takes a few minutes and about doubles the batch speed."""
         from bambu_batch import warm_up
         warm_up(self.m, self.smp, torch.stack(list(self.voices.values())), log=log)
+
+    @property
+    def batcher(self):
+        if not hasattr(self, "_batcher"): self._batcher = Batcher(self)
+        return self._batcher
+
+    def stream(self, text, voice, lang="vi", speed=1.0):
+        """Yields one Result per sentence, so playback can start after the first one. Callers in different threads share the GPU."""
+        from text_tools import split_sentences
+        at, end = 0.0, None
+        for piece in split_sentences(text, lang):
+            enc = encode_text(piece, lang)
+            if not enc[0]: continue
+            res = result(piece, enc, self.batcher.submit(enc[0], voice, speed, None if end is None else end - .2).result(), at)
+            d = len(res.audio) / SR; end = (end or time.monotonic()) + d; at += d
+            yield res
 
     def speak(self, texts, voices, lang="vi", bucket=48, diffusion=False):
         """Reads up to `bucket` sentences in one GPU pass, sorted by length. Every sentence comes out as if it were read alone.

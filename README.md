@@ -59,6 +59,33 @@ wav = tts(encode_ids("Xin chào, hôm nay trời đẹp quá.", "vi"), np.load("
 sf.write("out.wav", wav, 24000)
 ```
 
+### OpenAI-compatible server
+
+Apps that already use OpenAI's voices only need a new `base_url`. Sound is sent sentence by sentence, and callers share the GPU.
+
+```sh
+pip install fastapi uvicorn            # and ffmpeg for mp3, opus, aac, flac
+python code/openai_server.py           # add --fast to serve more callers (about 3 minutes to start)
+```
+
+```py
+from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:8880/v1", api_key="not-needed")
+with client.audio.speech.with_streaming_response.create(
+        model="bambu", voice="vi_nu2_bac", input="Xin chào, mình là Bambu.", response_format="mp3") as r:
+    r.stream_to_file("out.mp3")
+```
+
+| One RTX 3060, over HTTP | Callers at once | First sound, median | First sound, 95% of requests |
+| ----------------------- | --------------- | ------------------- | ---------------------------- |
+| default | 24 | 0.28 s | 0.43 s |
+| `--fast` | 80 | 0.23 s | 0.46 s |
+
+- Formats: `mp3`, `opus`, `aac`, `flac`, `wav`, `pcm`, and `ulaw` / `alaw` (G.711, 8 kHz) for telephone lines.
+- `POST /v1/audio/timestamps` also returns the predicted time of every word.
+- Set `BAMBU_API_KEY` to require a key.
+- `code/llm_voice.py` is an example that speaks the answer of Claude or ChatGPT while it is being written.
+
 ### Evaluation
 
 [FLEURS](https://huggingface.co/datasets/google/fleurs) Vietnamese test set: 347 sentences, 10,896 words. Bambu reads every sentence twice (2 seeds, voices rotating over all 10). The real FLEURS recordings of the same sentences are scored the same way. Text is normalized before scoring (numbers to words, punctuation removed). Two ASR models transcribe the audio; the consensus row counts a word as wrong only when both models mark it wrong.
