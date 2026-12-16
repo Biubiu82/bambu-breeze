@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/mascot.png" width="260" alt="Bambu mascot, a yellow bird with its wings up"></p>
+<p align="center"><img src="assets/logo.png" width="112" alt="Bambu logo"></p>
 
-# Bambu
+<h1 align="center">Bambu</h1>
 
 **Bambu** is an open-weight Vietnamese text-to-speech model with 82 million parameters, fine-tuned from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). It reads Vietnamese with full tones, handles numbers, dates, units and formulas, and can read English words and sentences inside Vietnamese text. It runs faster than real time on a CPU.
 
@@ -89,3 +89,5 @@ Bambu runs faster than real time even on a CPU.
 - 👂 QUAN-Transcribe for ASR evaluation.
 
 Licensed under Apache-2.0, the same as Kokoro-82M.
+
+<p align="center"><img src="assets/mascot.png" width="280" alt="Bambu mascot, a yellow bird in a red beret"></p>
