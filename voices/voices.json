@@ -1,0 +1,72 @@
+[
+ {
+  "id": "vi_nu2_bac",
+  "name": "An Nhiên",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc"
+ },
+ {
+  "id": "vi_nam1_bac",
+  "name": "Nhật Minh",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc"
+ },
+ {
+  "id": "vi_nam10_bac",
+  "name": "Hoàng Long",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc"
+ },
+ {
+  "id": "vi_nu1_bac",
+  "name": "Bảo Ngọc",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc"
+ },
+ {
+  "id": "vi_nu4_bac",
+  "name": "Khánh Linh",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc"
+ },
+ {
+  "id": "vi_nu6_nam",
+  "name": "Tường Vy",
+  "gender": "F",
+  "region": "Nam",
+  "label": "Nữ, miền Nam"
+ },
+ {
+  "id": "vi_nam2_bac",
+  "name": "Gia Huy",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc"
+ },
+ {
+  "id": "vi_nam4_bac",
+  "name": "Thanh Phong",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc"
+ },
+ {
+  "id": "vi_nam7_nam",
+  "name": "Anh Khoa",
+  "gender": "M",
+  "region": "Nam",
+  "label": "Nam, miền Nam"
+ },
+ {
+  "id": "vi_nam8_nam",
+  "name": "Tuấn Kiệt",
+  "gender": "M",
+  "region": "Nam",
+  "label": "Nam, miền Nam"
+ }
+]
