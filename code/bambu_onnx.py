@@ -8,7 +8,7 @@ class Bambu:
         if threads: so.intra_op_num_threads = threads
         P = ["CPUExecutionProvider"]
         self.bert = ort.InferenceSession(f"{d}/bambu_bert{suffix}.onnx", so, providers=P)
-        self.den = ort.InferenceSession(f"{d}/bambu_denoise{suffix}.onnx", so, providers=P)
+        self.den, self._den = None, lambda: ort.InferenceSession(f"{d}/bambu_denoise{suffix}.onnx", so, providers=P)   # only for diffusion=True
         self.syn = ort.InferenceSession(f"{d}/bambu_synth{suffix}.onnx", so, providers=P)
         self.dt = np.float32
 
@@ -19,6 +19,7 @@ class Bambu:
         return np.concatenate([s, [0.0]])
 
     def style(self, bd, ref_s, rng, steps=5):
+        self.den = self.den or self._den()
         f = lambda x, sg: self.den.run(None, {"x": x.astype(self.dt), "sigma": np.array([sg], self.dt), "bd": bd, "features": ref_s})[0].astype(np.float32)
         S = self.sigmas(steps); x = S[0] * rng.standard_normal((1, 1, 256)).astype(np.float32)
         for i in range(steps - 1):

@@ -1,20 +1,20 @@
 <p align="center"><img src="assets/bambu-icon.png" width="112" alt="Bambu logo"></p>
 
-<h1 align="center">Bambu</h1>
+<h1 align="center">Bambu Breeze</h1>
 
-**Bambu** is an open-weight Vietnamese text-to-speech model with 82 million parameters, fine-tuned from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). It reads Vietnamese with full tones, handles numbers, dates, units and formulas, and can read English words and sentences inside Vietnamese text. It runs faster than real time on a CPU.
+**Bambu Breeze** is an open-weight Vietnamese text-to-speech model with 82 million parameters, fine-tuned from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M). It reads Vietnamese with full tones, handles numbers, dates, units and formulas, and can read English words and sentences inside Vietnamese text. It runs faster than real time on a CPU.
 
 - 🚀 **Demo:** [Bambu demo](https://huggingface.co/spaces/Achilles822/bambu-demo)
-- 🤗 **Model and weights:** [Achilles822/bambu](https://huggingface.co/Achilles822/bambu)
-- 🎧 **Listen:** [voices](https://huggingface.co/Achilles822/bambu/blob/main/VOICES.md), [other languages](https://huggingface.co/Achilles822/bambu/blob/main/SAMPLES.md)
+- 🤗 **Model and weights:** [Achilles822/bambu-breeze](https://huggingface.co/Achilles822/bambu-breeze)
+- 🎧 **Listen:** [voices](https://huggingface.co/Achilles822/bambu-breeze/blob/main/VOICES.md), [other languages](https://huggingface.co/Achilles822/bambu-breeze/blob/main/SAMPLES.md)
 
 ### Usage
 
 Get the code and the weights, install the dependencies, then call `BambuServer` from `code/`. Output is 24 kHz mono.
 
 ```sh
-git clone https://github.com/Biubiu82/bambu && cd bambu
-hf download Achilles822/bambu --local-dir . --include "weights/*" "onnx/*" "*.t7"
+git clone https://github.com/Biubiu82/bambu-breeze && cd bambu-breeze
+hf download Achilles822/bambu-breeze --local-dir . --include "weights/*" "onnx/*" "*.t7"
 ```
 
 ```py
