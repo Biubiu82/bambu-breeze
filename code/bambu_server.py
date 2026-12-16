@@ -52,9 +52,17 @@ class BambuServer:
         from utils import recursive_munch
         from Modules.diffusion.sampler import DiffusionSampler, ADPM2Sampler, KarrasSchedule
         cfg = yaml.safe_load(open(config))
-        m = build_model(recursive_munch(cfg["model_params"]), load_ASR_models(cfg["ASR_path"], cfg["ASR_config"]),
-                        load_F0_models(cfg["F0_path"]), load_plbert(cfg["PLBERT_dir"]))
-        m, _, _, _ = load_checkpoint(m, None, ckpt); os.chdir(cwd)
+        self.has_diffusion = not ckpt.endswith(".safetensors")
+        if self.has_diffusion:
+            m = build_model(recursive_munch(cfg["model_params"]), load_ASR_models(cfg["ASR_path"], cfg["ASR_config"]),
+                            load_F0_models(cfg["F0_path"]), load_plbert(cfg["PLBERT_dir"]))
+            m, _, _, _ = load_checkpoint(m, None, ckpt)
+        else:                                     # bambu-breeze-v1-fp16.safetensors: the five inference blocks only, no other file needed
+            from safetensors.torch import load_file
+            m = build_model(recursive_munch(cfg["model_params"]), None, None, load_plbert(cfg["PLBERT_dir"])); W = load_file(ckpt)
+            for k in ("bert", "bert_encoder", "predictor", "decoder", "text_encoder"):
+                m[k].load_state_dict({n[len(k) + 1:]: v for n, v in W.items() if n.startswith(k + ".")}, strict=True)
+        os.chdir(cwd)
         for k in ["text_aligner", "pitch_extractor", "mpd", "msd", "wd", "style_encoder", "predictor_encoder"]: m.pop(k, None)
         for k in m:
             m[k].eval().to(device)
@@ -79,6 +87,7 @@ class BambuServer:
         padding currently adds false pauses to the shorter sentences, so keep bucket=1 when quality matters.
         Each voice reads with its own fixed style vector, as Kokoro does; diffusion=True samples a new style per sentence
         instead, which reads faster and drops pauses."""
+        if diffusion and not self.has_diffusion: raise ValueError("the fp16 file has no style diffusion block: use weights/bambu.pth for diffusion=True")
         from may_kokoro.tokens import encode_ids
         from bambu_batch import synth_batch
         enc = espeak_ids if lang in ESPEAK_LANGS else encode_ids

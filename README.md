@@ -8,22 +8,31 @@
 - 🤗 **Model and weights:** [Achilles822/bambu-breeze](https://huggingface.co/Achilles822/bambu-breeze)
 - 🎧 **Listen:** [voices](https://huggingface.co/Achilles822/bambu-breeze/blob/main/VOICES.md), [other languages](https://huggingface.co/Achilles822/bambu-breeze/blob/main/SAMPLES.md)
 
+### Download
+
+| Version | Runs on | File (click to download) | Size |
+| ------- | ------- | ------------------------ | ---- |
+| **bambu-breeze-v1** (full) | NVIDIA GPU | [`weights/bambu.pth`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu.pth?download=true) | 762.5 MB |
+| **bambu-breeze-v1-fp16** | NVIDIA GPU | [`weights/bambu-breeze-v1-fp16.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1-fp16.safetensors?download=true) | 163.6 MB |
+| **bambu-breeze-v1-onnx** | CPU, no PyTorch | [`onnx/bambu_bert.onnx`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_bert.onnx?download=true)<br>[`onnx/bambu_synth.onnx`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_synth.onnx?download=true) | 23.1 MB<br>302.1 MB |
+
 ### Usage
 
 Get the code and the weights, install the dependencies, then call `BambuServer` from `code/`. Output is 24 kHz mono.
 
 ```sh
 git clone https://github.com/Biubiu82/bambu-breeze && cd bambu-breeze
-hf download Achilles822/bambu-breeze --local-dir . --include "weights/*" "onnx/*" "*.t7"
+hf download Achilles822/bambu-breeze --local-dir . --include "weights/bambu-breeze-v1-fp16.safetensors"                    # GPU
+hf download Achilles822/bambu-breeze --local-dir . --include "onnx/bambu_bert.onnx" "onnx/bambu_synth.onnx"   # CPU
 ```
 
 ```py
-# pip install torch munch pyyaml "transformers<5" einops einops-exts librosa soundfile scipy matplotlib pandas sea-g2p jieba
+# pip install torch munch pyyaml "transformers<5" einops einops-exts safetensors librosa soundfile scipy matplotlib pandas sea-g2p jieba
 import sys; sys.path.insert(0, "code")
 from bambu_server import BambuServer
 import soundfile as sf
 
-tts = BambuServer("weights/bambu.pth", "config.yml", "voices")  # torch.compile on first use (~2.5 min); GPUs older than Turing run without it
+tts = BambuServer("weights/bambu-breeze-v1-fp16.safetensors", "config.yml", "voices")  # torch.compile on first use (~2.5 min); GPUs older than Turing run without it
 wavs = tts.speak(
     ["Xin chào, hôm nay trời đẹp quá.", "Giá vàng tăng 1,5% trong phiên sáng nay."],
     ["vi_nu2_bac", "vi_nam1_bac"],
@@ -36,7 +45,19 @@ Text first goes through a Vietnamese normalizer (numbers, dates, units, currenci
 
 Other languages: `lang="en"`, `"zh"`, `"ja"`, and through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
 
-CPU without PyTorch: `code/bambu_onnx.py`, class `Bambu("onnx")`, takes token ids and a voice vector from `voices/`.
+On a CPU, without PyTorch:
+
+```py
+# pip install onnxruntime numpy soundfile sea-g2p jieba num2words
+import sys; sys.path[:0] = ["code", "code/src"]
+import numpy as np, soundfile as sf
+from bambu_onnx import Bambu
+from may_kokoro.tokens import encode_ids
+
+tts = Bambu("onnx", threads=4)
+wav = tts(encode_ids("Xin chào, hôm nay trời đẹp quá.", "vi"), np.load("voices/vi_nu2_bac.npy"))
+sf.write("out.wav", wav, 24000)
+```
 
 ### Evaluation
 
@@ -50,15 +71,28 @@ CPU without PyTorch: `code/bambu_onnx.py`, class `Bambu("onnx")`, takes token id
 
 FLEURS recordings are read by volunteers and carry room noise, while Bambu's audio is clean, so a lower WER means ASR models understand Bambu at least as well as real speech; it does not mean Bambu reads better than people. Most remaining Bambu errors are foreign names and codes such as "802.11n".
 
-### Speed
+### Versions
 
-Bambu runs faster than real time even on a CPU.
+| | bambu-breeze-v1 | -fp16 | -onnx |
+| - | ----- | ---------- | ---------- |
+| Runs on | NVIDIA GPU | NVIDIA GPU | CPU |
+| Weights stored as | 32-bit | 16-bit | 32-bit |
+| Parameters used to speak | 81.76M | 81.76M | 81.76M |
+| Download | 762.5 MB | 163.6 MB | 325.2 MB |
+| Time for a 20-word sentence | 105.8 ms | 103.0 ms | 2677 ms |
+| Speed vs real time | 51.8× | 54.6× | 2.3× |
+| Peak memory | 752 MB VRAM | 750 MB VRAM | 737 MB RAM |
+| Load time | 6.5 s | 5.8 s | 1.04 s |
+| WER on FLEURS (both ASRs) | 1.45% | 1.49% | — |
 
-| Hardware | Speed |
-| -------- | ----- |
-| RTX 3060 | A 15-word sentence in about 0.1 s |
-| RTX 3060, batched (`bucket` > 1) | 144 real-time streams at once, 5 GB VRAM; shorter sentences in a batch can get extra pauses, so batching is off by default |
-| CPU, 2–4 threads | 2–3× faster than real time |
+Measured on one RTX 3060 and, for -onnx, 4 threads of an AMD EPYC 7662, one sentence at a time, median of 30 (GPU) or 10 (CPU) runs. WER here is one reading of the 347 sentences per version, same voices.
+
+| -onnx, CPU threads | 1 | 2 | 4 | 8 |
+| ----------------------- | - | - | - | - |
+| Time for a 20-word sentence | 5152 ms | 2973 ms | 2677 ms | 3664 ms |
+| Speed vs real time | 1.2× | 2.1× | 2.3× | 1.7× |
+
+Padded batches on the RTX 3060 (`bucket` > 1) reach 144 real-time streams at once with 5 GB VRAM. Shorter sentences in a batch can get extra pauses, so batching is off by default.
 
 ### Limitations
 
