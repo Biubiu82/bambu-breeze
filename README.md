@@ -38,21 +38,6 @@ Other languages: `lang="en"`, `"zh"`, `"ja"`, and through espeak-ng (`pip instal
 
 CPU without PyTorch: `code/bambu_onnx.py`, class `Bambu("onnx")`, takes token ids and a voice vector from `voices/`.
 
-### Voices
-
-| Name | Speaker | Voice id |
-| ---- | ------- | -------- |
-| **An Nhiên** | Female, Northern (Nữ, miền Bắc) | `vi_nu2_bac` |
-| **Nhật Minh** | Male, Northern (Nam, miền Bắc) | `vi_nam1_bac` |
-| **Hoàng Long** | Male, Northern (Nam, miền Bắc) | `vi_nam10_bac` |
-| **Bảo Ngọc** | Female, Northern (Nữ, miền Bắc) | `vi_nu1_bac` |
-| **Khánh Linh** | Female, Northern (Nữ, miền Bắc) | `vi_nu4_bac` |
-| **Tường Vy** | Female, Southern (Nữ, miền Nam) | `vi_nu6_nam` |
-| **Gia Huy** | Male, Northern (Nam, miền Bắc) | `vi_nam2_bac` |
-| **Thanh Phong** | Male, Northern (Nam, miền Bắc) | `vi_nam4_bac` |
-| **Anh Khoa** | Male, Southern (Nam, miền Nam) | `vi_nam7_nam` |
-| **Tuấn Kiệt** | Male, Southern (Nam, miền Nam) | `vi_nam8_nam` |
-
 ### Evaluation
 
 [FLEURS](https://huggingface.co/datasets/google/fleurs) Vietnamese test set: 347 sentences, 10,896 words. Bambu reads every sentence twice (2 seeds, voices rotating over all 10). The real FLEURS recordings of the same sentences are scored the same way. Text is normalized before scoring (numbers to words, punctuation removed). Two ASR models transcribe the audio; the consensus row counts a word as wrong only when both models mark it wrong.
