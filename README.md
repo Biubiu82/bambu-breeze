@@ -22,8 +22,8 @@ Get the code and the weights, install the dependencies, then call `BambuServer` 
 
 ```sh
 git clone https://github.com/Biubiu82/bambu-breeze && cd bambu-breeze
-hf download Achilles822/bambu-breeze --local-dir . --include "weights/bambu-breeze-v1-fp16.safetensors"                    # GPU
-hf download Achilles822/bambu-breeze --local-dir . --include "onnx/bambu_bert.onnx" "onnx/bambu_synth.onnx"   # CPU
+hf download Achilles822/bambu-breeze weights/bambu-breeze-v1-fp16.safetensors --local-dir .           # GPU
+hf download Achilles822/bambu-breeze onnx/bambu_bert.onnx onnx/bambu_synth.onnx --local-dir .   # CPU
 ```
 
 ```py
