@@ -41,7 +41,7 @@ for i, w in enumerate(wavs):
     sf.write(f"out_{i}.wav", w, 24000)
 ```
 
-Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` reads one sentence at a time, and each voice uses its own fixed style vector. Split long text into sentences before calling it.
+Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` reads one sentence at a time, and each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
 
 Other languages: `lang="en"`, `"zh"`, `"ja"`, and through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
 
@@ -96,6 +96,7 @@ Padded batches on the RTX 3060 (`bucket` > 1) reach 144 real-time streams at onc
 
 ### Limitations
 
+- A sentence of one to three words on its own, such as "Chiều rồi.", can sound distorted. Read together with the next sentence it is fine.
 - Long nested formulas are read too fast, with no pauses at brackets.
 - Rare reduplicatives and some Central Highlands place names may be mispronounced.
 - English and the other languages are intelligible but carry a Vietnamese accent.
