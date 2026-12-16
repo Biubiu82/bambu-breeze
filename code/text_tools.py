@@ -9,6 +9,14 @@ _SENT_END = re.compile(r"(?<=[.!?…])\s+|(?<=[。！？；])\s*|\n+")
 _ABBR = re.compile(r"(?:^|\s)(?:[A-ZĐ][A-Za-z]{0,3}|[a-z]{1,2})\.$")   # "TP." "ThS." "Q." "v.v." are not sentence ends
 
 
+_WRAP = re.compile(r"(?<=[,;，、；])[ \t]*\n[ \t]*(?=\S)")
+
+
+def unwrap(text):
+    """A single line break after a comma is a wrapped line, not the end of a sentence."""
+    return _WRAP.sub(" ", text)
+
+
 def _ends(text, start=0):
     for m in _SENT_END.finditer(text, start):
         if m.group().strip(" \t") == "" and "\n" not in m.group() and _ABBR.search(text[:m.start()]):
@@ -22,7 +30,7 @@ def split_sentences(text, lang="vi", max_tokens=400):
     if lang in ("zh", "ja"):
         max_tokens = min(max_tokens, 100)          # ~4 tokens per character; PL-BERT takes 512 at most
     out, carry = [], ""
-    text, pieces, a = text.strip(), [], 0
+    text, pieces, a = unwrap(text.strip()), [], 0
     for m in _ends(text):
         pieces.append(text[a:m.start()]); a = m.end()
     pieces.append(text[a:])

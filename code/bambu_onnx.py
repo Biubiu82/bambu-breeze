@@ -2,6 +2,8 @@
 import numpy as np, onnxruntime as ort
 from math import sqrt
 
+from audio_tools import clean_edges
+
 class Bambu:
     def __init__(self, d, threads=None, suffix=""):
         so = ort.SessionOptions()
@@ -35,4 +37,7 @@ class Bambu:
         bd = self.bert.run(None, {"input_ids": x})[0]
         rs = ref_s.reshape(1, 256).astype(self.dt)
         s = self.style(bd, rs, np.random.default_rng(seed)).astype(self.dt) if diffusion else rs
-        return self.syn.run(None, {"input_ids": x, "bd": bd, "style": s, "speed": np.array([speed], self.dt)})[0].astype(np.float32)
+        y, *frames = self.syn.run(None, {"input_ids": x, "bd": bd, "style": s, "speed": np.array([speed], self.dt)})
+        y = y.astype(np.float32).reshape(-1)
+        if not frames: return y                           # ONNX file from before 17 Dec 2026: no token lengths
+        f = frames[0].reshape(-1)[:x.shape[1]]; return clean_edges(y, f, ids, int(round(len(y) / f.sum())))

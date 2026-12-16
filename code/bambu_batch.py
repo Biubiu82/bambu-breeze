@@ -8,6 +8,8 @@ from torch import nn
 import torch.nn.functional as F
 from torch.nn.utils.rnn import pack_padded_sequence as pack, pad_packed_sequence as unpack
 
+from audio_tools import clean_edges
+
 
 class _Ctx:
     fr = None                                     # real frames per item, [B]; None while calibrating
@@ -236,6 +238,5 @@ def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, sp
     if parts is not None: parts += [dict(pd=pd[b, :int(L[b])].cpu(), F0=F0[b, :2 * int(fr[b])].float().cpu(), N=N[b, :2 * int(fr[b])].float().cpu()) for b in range(n_real)]
     y = y.reshape(B, -1).float()
     hop = y.shape[1] // Fm
-    if return_dur:
-        return [(y[b, : int(fr[b]) * hop].cpu(), pd[b, : int(L[b])].cpu(), hop) for b in range(n_real)]
-    return [y[b, : int(fr[b]) * hop].cpu() for b in range(n_real)]
+    out = [torch.from_numpy(clean_edges(y[b, : int(fr[b]) * hop].cpu().numpy(), pd[b, : int(L[b])].cpu().numpy(), ids_list[b], hop)) for b in range(n_real)]
+    return [(out[b], pd[b, : int(L[b])].cpu(), hop) for b in range(n_real)] if return_dur else out
