@@ -92,7 +92,9 @@ Measured on one RTX 3060 and, for -onnx, 4 threads of an AMD EPYC 7662, one sent
 | Time for a 20-word sentence | 5152 ms | 2973 ms | 2677 ms | 3664 ms |
 | Speed vs real time | 1.2× | 2.1× | 2.3× | 1.7× |
 
-**Many listeners at once:** one RTX 3060 keeps up with **144 real-time streams**, using 4.44 GB VRAM. `speak` puts up to 48 sentences in one GPU pass, and every sentence comes out as if it were read alone: in a mix of 48 short and long sentences, 47 have exactly the same length as when read one by one, and the number of pauses is the same. This uses `torch.compile`, which needs a C compiler (`apt install build-essential`) and a few minutes of warm-up on the first large batches.
+**Many listeners at once:** one RTX 3060 keeps up with **128 real-time streams**, using 4.62 GB VRAM (PyTorch 2.8; 144 streams and 4.44 GB on another RTX 3060 with PyTorch 2.5). `speak` puts up to 48 sentences in one GPU pass, and every sentence comes out as if it were read alone: in a mix of 48 short and long sentences, 47 have exactly the same length as when read one by one, and the number of pauses is the same.
+
+For this speed, call `tts.warm_up()` once before serving. It compiles the model with `torch.compile`, takes 2 to 3 minutes and needs a C compiler (`apt install build-essential`). Without it, one RTX 3060 keeps up with 64 streams.
 
 ### Limitations
 

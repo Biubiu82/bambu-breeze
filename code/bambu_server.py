@@ -1,6 +1,6 @@
 """Bambu batched GPU server core (14/12/2026).
-fp16 autocast + ConvSTFT (fp16-safe STFT) + padding-safe batches + torch.compile for batches of 8 sentences or more.
-RTX 3060 12 GB: 144 real-time streams, 4.4 GB VRAM (compiled, after warm-up); 64 without compile.
+fp16 autocast + ConvSTFT (fp16-safe STFT) + padding-safe batches + torch.compile after warm_up().
+RTX 3060 12 GB: 128 real-time streams, 4.6 GB VRAM (after warm_up, torch 2.8); 64 without it.
 Usage:
     tts = BambuServer("weights/bambu.pth", "config.yml", "voices")
     wavs = tts.speak(["Xin chào.", "Hôm nay trời đẹp."], ["vi_nu1_bac", "vi_nam1_bac"])   # 24 kHz float32 numpy
@@ -79,6 +79,11 @@ class BambuServer:
         self.m, self.dev = m, device
         self.smp = DiffusionSampler(m.diffusion.diffusion, sampler=ADPM2Sampler(), sigma_schedule=KarrasSchedule(sigma_min=0.0001, sigma_max=3.0, rho=9.0), clamp=False)
         self.voices = {p.stem: torch.from_numpy(np.load(p)).to(device) for p in Path(voices_dir).glob("*.npy")}
+
+    def warm_up(self, log=print):
+        """Once, before serving: compile for common batch sizes. Takes a few minutes and about doubles the batch speed."""
+        from bambu_batch import warm_up
+        warm_up(self.m, self.smp, torch.stack(list(self.voices.values())), log=log)
 
     def speak(self, texts, voices, lang="vi", bucket=48, diffusion=False):
         """Reads up to `bucket` sentences in one GPU pass, sorted by length. Every sentence comes out as if it were read alone.
