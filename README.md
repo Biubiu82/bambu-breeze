@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" width="112" alt="Bambu logo"></p>
+<p align="center"><img src="assets/bambu-icon.png" width="112" alt="Bambu logo"></p>
 
 <h1 align="center">Bambu</h1>
 
@@ -90,4 +90,4 @@ Bambu runs faster than real time even on a CPU.
 
 Licensed under Apache-2.0, the same as Kokoro-82M.
 
-<p align="center"><img src="assets/mascot.png" width="280" alt="Bambu mascot, a yellow bird in a red beret"></p>
+<p align="center"><img src="assets/mascot-beret.png" width="280" alt="Bambu mascot, a yellow bird in a red beret"></p>
