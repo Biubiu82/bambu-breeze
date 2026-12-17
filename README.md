@@ -29,6 +29,7 @@ hf download Achilles822/bambu-breeze onnx/bambu_bert.onnx onnx/bambu_synth.onnx 
 
 ```py
 # pip install torch munch pyyaml "transformers<5" einops einops-exts safetensors librosa soundfile scipy matplotlib pandas sea-g2p jieba
+# Chinese and Japanese also need: pip install cn2an pypinyin pypinyin-dict pyopenjtalk-plus
 import sys; sys.path.insert(0, "code")
 from bambu_server import BambuServer
 import soundfile as sf
@@ -50,6 +51,7 @@ On a CPU, without PyTorch:
 
 ```py
 # pip install onnxruntime numpy soundfile sea-g2p jieba num2words
+# Chinese and Japanese also need: pip install cn2an pypinyin pypinyin-dict pyopenjtalk-plus
 import sys; sys.path[:0] = ["code", "code/src"]
 import numpy as np, soundfile as sf
 from bambu_onnx import Bambu
@@ -87,7 +89,7 @@ with client.audio.speech.with_streaming_response.create(
 - Set `BAMBU_API_KEY` to require a key.
 - `code/llm_voice.py` is an example that speaks the answer of Claude or ChatGPT while it is being written.
 
-### Evaluation
+### Evaluation (v1.0)
 
 [FLEURS](https://huggingface.co/datasets/google/fleurs) Vietnamese test set: 347 sentences, 10,896 words. Bambu reads every sentence twice (2 seeds, voices rotating over all 10). The real FLEURS recordings of the same sentences are scored the same way. Text is normalized before scoring (numbers to words, punctuation removed). Two ASR models transcribe the audio; the consensus row counts a word as wrong only when both models mark it wrong.
 
