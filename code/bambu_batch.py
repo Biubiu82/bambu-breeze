@@ -9,6 +9,7 @@ import torch.nn.functional as F
 from torch.nn.utils.rnn import pack_padded_sequence as pack, pad_packed_sequence as unpack
 
 from audio_tools import clean_edges
+from pauses import LIMIT, last_sounds
 
 
 class _Ctx:
@@ -202,9 +203,10 @@ def length_to_mask(L):
 
 
 @torch.no_grad()
-def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, speed=1.0, return_dur=False, parts=None):
+def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, speed=1.0, return_dur=False, parts=None, limit_pauses=True):
     """-> list of 24 kHz waveforms; with return_dur, list of (wave, frames per token [len(ids)+2], samples per frame).
-    speed > 1 reads faster (durations / speed, as Kokoro's speed); a list gives one speed per sentence."""
+    speed > 1 reads faster (durations / speed, as Kokoro's speed); a list gives one speed per sentence.
+    limit_pauses: no pause inside a Vietnamese phrase (pauses.py); False gives the model's own lengths, to evaluate a checkpoint."""
     if isinstance(speed, (list, tuple)): speed = torch.tensor([list(speed) + [1.0] * max(0, 8 - len(speed))], device=refs.device).T
     make_pad_safe(m); dev = refs.device; n_real = len(ids_list); run = _pick(m, n_real)
     if m.get("fast") and not STANCE and 4 <= n_real < 8:                                  # old torch: fill up with copies of the shortest sentence
@@ -224,6 +226,11 @@ def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, sp
         s = rs[:, 128:]
         d = m.predictor.text_encoder(d_en, s, L, tm)
         dur = torch.sigmoid(m.predictor.duration_proj(_lstm(m.predictor.lstm, d, L, T))).sum(-1) / (speed[:B] if torch.is_tensor(speed) else speed)      # [B,T]
+        if limit_pauses:
+            at = [(b, k + 1) for b, ids in enumerate(ids_list) for k in last_sounds(ids)]             # token 0 is the sentence boundary
+            if at:
+                stop = torch.zeros(B, T, dtype=torch.bool); stop[tuple(zip(*at))] = True
+                dur = torch.where(stop.to(dev), dur.clamp(max=LIMIT / (speed[:B] if torch.is_tensor(speed) else speed)), dur)
         pd = torch.round(dur).clamp(min=1).long().masked_fill(tm, 0)
         fr = pd.sum(1); Fm = _up(int(fr.max()), _step(B))
         cum = torch.cumsum(pd, 1)                                                         # frame j belongs to token k if cum[k-1] <= j < cum[k]

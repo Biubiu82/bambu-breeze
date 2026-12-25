@@ -45,6 +45,8 @@ for i, w in enumerate(wavs):
 
 Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` takes a list of sentences and reads them in one GPU pass. Each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
 
+On a GPU, stray pauses inside a Vietnamese phrase ("xoay tròn | giữa dòng nước") are shortened: see `code/pauses.py`. Pass `limit_pauses=False` to `synth_batch` to hear the model's own lengths. The ONNX version does not have this yet.
+
 Other languages: `lang="en"`, `"zh"`, `"ja"`, and through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
 
 On a CPU, without PyTorch:
