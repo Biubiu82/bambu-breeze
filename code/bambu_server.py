@@ -129,7 +129,7 @@ class BambuServer:
     def __init__(self, ckpt, config, voices_dir, compile=True, device="cuda", packs=True):
         """packs=False: only the ten v1 voices, even if the v1.2 files are there"""
         import yaml
-        ckpt, config, voices_dir = (str(Path(p).resolve()) for p in (ckpt, config, voices_dir))
+        ckpt, config, voices_dir = (os.path.abspath(p) for p in (ckpt, config, voices_dir))
         self.cfg, self.dev, self.lock = yaml.safe_load(open(config)), device, threading.RLock(); self.has_diffusion = not ckpt.endswith(".safetensors")
         if compile and device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 7:
             compile = False                       # triton (torch.compile backend) needs compute capability >= 7.0
