@@ -25,7 +25,7 @@ FRONTEND_VERSIONS = (FRONTEND_V1, FRONTEND_V2, FRONTEND_V3)
 # (data, model) pairs that read the same ids: v3 is a strict superset of v2 (same vi/en output, same first 93 symbols)
 COMPATIBLE = {(FRONTEND_V2, FRONTEND_V3)}
 FRONTEND_LEGACY = FRONTEND_V1      # what an item / checkpoint without the field was built with
-FRONTEND_LATEST = FRONTEND_V2      # default of NEW caches (v2.prep) and NEW training runs (v3.train_v3)
+FRONTEND_LATEST = FRONTEND_V2      # default
 
 
 class FrontendMismatchError(ValueError):

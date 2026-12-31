@@ -202,8 +202,9 @@ def length_to_mask(L):
 
 
 @torch.no_grad()
-def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, speed=1.0, return_dur=False, parts=None):
+def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, speed=1.0, return_dur=False, parts=None, tail=0):
     """-> list of 24 kHz waveforms; with return_dur, list of (wave, frames per token [len(ids)+2], samples per frame).
+    tail: least number of 25 ms frames after the last sound. The voices learned with 6 to 8; with fewer the last word is cut off.
     speed > 1 reads faster (durations / speed, as Kokoro's speed); a list gives one speed per sentence."""
     if isinstance(speed, (list, tuple)): speed = torch.tensor([list(speed) + [1.0] * max(0, 8 - len(speed))], device=refs.device).T
     make_pad_safe(m); dev = refs.device; n_real = len(ids_list); run = _pick(m, n_real)
@@ -225,6 +226,7 @@ def synth_batch(m, smp, ids_list, refs, diffusion=False, fp16=False, steps=5, sp
         d = m.predictor.text_encoder(d_en, s, L, tm)
         dur = torch.sigmoid(m.predictor.duration_proj(_lstm(m.predictor.lstm, d, L, T))).sum(-1) / (speed[:B] if torch.is_tensor(speed) else speed)      # [B,T]
         pd = torch.round(dur).clamp(min=1).long().masked_fill(tm, 0)
+        if tail: k = torch.arange(B, device=dev); pd[k, L - 1] = pd[k, L - 1].clamp(min=tail)
         fr = pd.sum(1); Fm = _up(int(fr.max()), _step(B))
         cum = torch.cumsum(pd, 1)                                                         # frame j belongs to token k if cum[k-1] <= j < cum[k]
         j = torch.arange(Fm, device=dev)[None, None, :]

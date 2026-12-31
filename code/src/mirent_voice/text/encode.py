@@ -1,5 +1,4 @@
-"""Text -> Encoded ids, the ONE path shared by the TTS cache (v2/prep.py pass1) and the PL-BERT text corpus
-(corpus_phon.py), so both see identical token ids. No torch import here (corpus_phon runs it in many workers).
+"""Text -> Encoded ids, one path for every caller. No torch import here.
 
     tok = make_tokenizer("v3")
     enc = encode_text(text, lang, tok, "v3")      # may raise (bad text): callers count the exception type

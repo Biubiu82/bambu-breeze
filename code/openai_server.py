@@ -28,7 +28,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from bambu_server import SR, BambuServer, encode_text, result
+from bambu_server import SR, BambuServer, encode_text, fit, result
 from text_tools import split_sentences
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,11 +50,11 @@ def _engine(conn, ck, fast, max_batch):
     if fast: tts.warm_up()
     tts.batcher.max_batch = max_batch
     for _ in tts.stream("Xin chào, mình là Bambu. Chúc bạn một ngày vui vẻ nhé!", "vi_nu2_bac"): pass
-    lock = threading.Lock(); conn.send(sorted(tts.voices))
+    lock = threading.Lock(); conn.send({v: (tts.lang[v], tts.pack[v]) for v in sorted(tts.voices)})
 
     def back(rid, f):
         e = f.exception(); y = None
-        if e is None: a, pd, hop = f.result(); y = (a.numpy(), pd.numpy(), hop)
+        if e is None: a, pd, hop = f.result(); y = (np.asarray(a), np.asarray(pd), hop)
         with lock: conn.send((rid, y, e and repr(e)))
     while True:
         try: rid, ids, voice, speed, due = conn.recv()
@@ -102,7 +102,7 @@ def samples(a, rate):                              # float 24 kHz -> int16 at `r
     if rate != SR:
         from scipy.signal import resample_poly
         a = resample_poly(a, rate // 8000, SR // 8000)
-    return (np.clip(a, -1, 1) * 32767).astype("<i2")
+    return (fit(np.asarray(a)) * 32767).astype("<i2")
 
 
 def wav_header(rate, n=0xFFFFFFFF - 36):           # unknown length while streaming: the largest value
@@ -115,7 +115,7 @@ class SpeechRequest(BaseModel):
     voice: str = "vi_nu2_bac"
     response_format: str = "mp3"
     speed: float = 1.0
-    lang: str = "vi"
+    lang: str | None = None                       # default: the language of the voice
     stream: bool = True
     sample_rate: int = SR                          # wav and pcm: 24000, 16000 or 8000
 
@@ -128,6 +128,8 @@ def key(authorization: str = Header("")):
 def check(q):
     v = ALIASES.get(q.voice, q.voice)
     if v not in tts.voices: raise HTTPException(400, f"unknown voice {q.voice!r}, see GET /v1/audio/voices")
+    lang, pack = tts.voices[v]; q.lang = q.lang or lang
+    if pack == "en12" and q.lang != "en": raise HTTPException(400, f"{v} is an English voice: it reads lang 'en' only")
     if q.response_format not in MEDIA: raise HTTPException(400, f"response_format: one of {list(MEDIA)}")
     if not 0.5 <= q.speed <= 2: raise HTTPException(400, "speed: 0.5 to 2")
     if q.sample_rate not in RATES: raise HTTPException(400, f"sample_rate: one of {RATES}")
@@ -216,7 +218,7 @@ async def timestamps(q: SpeechRequest):
 
 
 @app.get("/v1/audio/voices")
-def voices(): return {"voices": json.load(open(ROOT / "voices" / "voices.json", encoding="utf8")), "openai_names": ALIASES}
+def voices(): return {"voices": [v for v in json.load(open(ROOT / "voices" / "voices.json", encoding="utf8")) if v["id"] in tts.voices], "openai_names": ALIASES}
 
 
 @app.get("/v1/models")

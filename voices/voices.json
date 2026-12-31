@@ -68,5 +68,149 @@
   "gender": "M",
   "region": "Nam",
   "label": "Nam, miền Nam"
+ },
+ {
+  "id": "vi_nam10_bac_v2",
+  "name": "Hoàng Long (new)",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nam1_bac_v2",
+  "name": "Nhật Minh (new)",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu2_bac_v2",
+  "name": "An Nhiên (new)",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu10_bac",
+  "name": "Hà My",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nam12_bac",
+  "name": "Tiến Đạt",
+  "gender": "M",
+  "region": "Bac",
+  "label": "Nam, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu7_nam",
+  "name": "Mỹ Duyên",
+  "gender": "F",
+  "region": "Nam",
+  "label": "Nữ, miền Nam",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu8_nam",
+  "name": "Cẩm Tú",
+  "gender": "F",
+  "region": "Nam",
+  "label": "Nữ, miền Nam",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nam9_nam",
+  "name": "Quốc Bảo",
+  "gender": "M",
+  "region": "Nam",
+  "label": "Nam, miền Nam",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu9_trung",
+  "name": "Hương Giang",
+  "gender": "F",
+  "region": "Trung",
+  "label": "Nữ, miền Trung",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu11_bac",
+  "name": "Minh Thư",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu12_bac",
+  "name": "Thùy Dương",
+  "gender": "F",
+  "region": "Bac",
+  "label": "Nữ, miền Bắc",
+  "pack": "vi12"
+ },
+ {
+  "id": "vi_nu13_nam",
+  "name": "Ngọc Trâm",
+  "gender": "F",
+  "region": "Nam",
+  "label": "Nữ, miền Nam",
+  "pack": "vi12"
+ },
+ {
+  "id": "en_nu1",
+  "name": "Claire",
+  "gender": "F",
+  "label": "Nữ, tiếng Anh",
+  "lang": "en",
+  "pack": "en12"
+ },
+ {
+  "id": "en_nu2",
+  "name": "Emma",
+  "gender": "F",
+  "label": "Nữ, tiếng Anh",
+  "lang": "en",
+  "pack": "en12"
+ },
+ {
+  "id": "en_nu3",
+  "name": "Grace",
+  "gender": "F",
+  "label": "Nữ, tiếng Anh",
+  "lang": "en",
+  "pack": "en12"
+ },
+ {
+  "id": "en_nam1",
+  "name": "Henry",
+  "gender": "M",
+  "label": "Nam, tiếng Anh",
+  "lang": "en",
+  "pack": "en12"
+ },
+ {
+  "id": "en_nam2",
+  "name": "Miles",
+  "gender": "M",
+  "label": "Nam, tiếng Anh",
+  "lang": "en",
+  "pack": "en12"
+ },
+ {
+  "id": "en_nam3",
+  "name": "Oliver",
+  "gender": "M",
+  "label": "Nam, tiếng Anh",
+  "lang": "en",
+  "pack": "en12"
  }
 ]

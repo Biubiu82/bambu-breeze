@@ -148,8 +148,8 @@ def _analyze_v1(text: str, lang: str) -> list[Word]:
 
 # --- frontend v2 (docs/FRONTEND-V2.md) -------------------------------------------------------------------------------
 _EN_TAG = re.compile(r"(</?en>)")
-# Valid Vietnamese syllables that, inside Vietnamese text, are mostly English (counts over the 60k VieNeu sentences
-# in the doc): they stay English when a neighbouring word is English ("The Beatles", "Mohammed bin Salman",
+# Valid Vietnamese syllables that, inside Vietnamese text, are mostly English (counted over a large text sample):
+# they stay English when a neighbouring word is English ("The Beatles", "Mohammed bin Salman",
 # "My Left Foot", "back to the", "PayPal"), and are Vietnamese otherwise ("vải the", "con búp bê là My", "to lớn").
 # Single letters follow the same rule ("i phone", "vitamin e", "Wilhelm I" stay English; "y tế", "khối u" do not).
 # Loanwords such as internet, acid, wifi, email, online need no entry: they are not valid syllables.

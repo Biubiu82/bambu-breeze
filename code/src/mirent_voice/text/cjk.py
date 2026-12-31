@@ -1,4 +1,4 @@
-"""Frontend v3, Chinese and Japanese (docs/DAC-TA-LAN-TRAIN-CUOI.md section 4). Vietnamese and English are NOT here:
+"""Frontend v3, Chinese and Japanese. Vietnamese and English are NOT here:
 under v3 they keep the v2 path byte for byte (language.analyze + IpaTokenizer.encode).
 
 One slot = one syllable (mv2/syllable.py splits a syllable wherever word_index changes), so every Chinese character /

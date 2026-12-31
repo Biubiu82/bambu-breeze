@@ -93,9 +93,35 @@ def espeak_ids(text, lang):
     return [vocab[c] for c in ph if c in vocab]
 
 
+# Years the way people say them: "nam 2024" -> "hai nghin khong tram hai tu", not "... hai muoi bon". Years only: amounts and
+# counts keep the full reading. Done on the raw text at synthesis time, so training text is not touched.
+_D = "không một hai ba bốn năm sáu bảy tám chín".split()
+_YEAR_AFTER = re.compile(r"(?i)\b(năm|tết|giai đoạn|niên khóa|niên khoá|khóa|khoá|mùa)( +)((?:19|20)\d\d)(?=\D|$)(?![.,/:%]\d)( *(?:[-–]|đến|tới|và) *(?:năm +)?(?:19|20)\d\d(?!\d|[.,/:%-]\d))?")
+_YEAR_SPAN = re.compile(r"(?i)\b(từ +)((?:19|20)\d\d)( +(?:đến|tới) +)((?:19|20)\d\d)(?!\d|[.,/:%-]\d)(?= *(?:[.,;:!?)]|$))")
+_DATE = re.compile(r"(?i)(?<![\d/.-])(ngày +)?(0?[1-9]|[12]\d|3[01])([/-])(0?[1-9]|1[0-2])\3((?:19|20)\d\d)(?![\d/-]|[.,]\d)")
+_MONTH = re.compile(r"(?i)\b(tháng +)(0?[1-9]|1[0-2])[/-]((?:19|20)\d\d)(?![\d/-]|[.,]\d)")
+
+
+def year_words(y):
+    """'2024' -> 'hai nghìn không trăm hai tư'; '2004' / '2010' / '2011' / '2020' as usual."""
+    t, u = int(y[2]), int(y[3]); head = "một nghìn chín trăm" if y[:2] == "19" else "hai nghìn không trăm"
+    if t == 0: return head if y[2:] == "00" and y[0] == "1" else "hai nghìn" if u == 0 else f"{head} lẻ {_D[u]}"
+    last = {1: "mốt" if t > 1 else "một", 4: "tư" if t > 1 else "bốn", 5: "lăm"}.get(u, _D[u])
+    if t == 1: return f"{head} mười" + (f" {last}" if u else "")
+    return f"{head} {_D[t]} " + (last if u else "mươi")
+
+
+def short_years(text):
+    sub = lambda s: re.sub(r"(?:19|20)\d\d", lambda m: year_words(m[0]), s)
+    text = _DATE.sub(lambda m: f"{m[1] or 'ngày '}{int(m[2])} tháng {int(m[4])} năm {year_words(m[5])}", text)
+    text = _MONTH.sub(lambda m: f"{m[1]}{int(m[2])} năm {year_words(m[3])}", text)
+    text = _YEAR_AFTER.sub(lambda m: m[1] + m[2] + year_words(m[3]) + sub(re.sub(r"^ *[-–] *", " đến ", m[4] or "")), text)
+    return _YEAR_SPAN.sub(lambda m: m[1] + year_words(m[2]) + m[3] + year_words(m[4]), text)
+
+
 def encode(text, lang="vi"):
     """Text -> Kokoro token ids, any supported language."""
     if lang in ESPEAK_LANGS:
         return espeak_ids(text, lang)
     from may_kokoro.tokens import encode_ids
-    return encode_ids(text, lang)
+    return encode_ids(short_years(text) if lang == "vi" else text, lang)

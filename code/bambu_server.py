@@ -1,4 +1,4 @@
-"""Bambu batched GPU server core (14/12/2026).
+"""Bambu batched GPU server core.
 fp16 autocast + ConvSTFT (fp16-safe STFT) + padding-safe batches + torch.compile after warm_up().
 RTX 3060 12 GB: 128 real-time streams, 4.6 GB VRAM (after warm_up, torch 2.8); 64 without it.
 Usage:
@@ -15,7 +15,25 @@ ST2 = ROOT / "code" / "may_kokoro" / "st2"
 sys.path[:0] = [str(ST2), str(ROOT / "code" / "src"), str(ROOT / "code"), str(ROOT / "code" / "stubs")]
 
 
+from text_tools import short_years
+
 SR, SPACE_ID = 24000, 16                          # 16 = " " in Kokoro's vocabulary
+# v1.2 files, looked for next to the v1 weights. voices.json says which one a voice needs ("pack"); without the file the voice is left out.
+PACKS = {"vi12": "bambu-breeze-v1.2-vi.safetensors", "en12": "bambu-breeze-v1.2-en.safetensors"}
+
+TAIL = {"v1": 6, "vi12": 8, "en12": 8}                   # see synth_batch
+
+
+class WithTable(torch.nn.Module):
+    """Text encoder of the English voices."""
+    def __init__(self, enc, table): super().__init__(); self.enc = enc; self.register_buffer("table", table.float())
+    def forward(self, x, lengths, mask): y = self.enc(x, lengths, mask); return y + self.table[x].transpose(-1, -2).to(y.dtype)
+
+
+def fit(y):
+    """Lower a whole sentence that would go over full scale, instead of cutting its peaks off (that crackles)."""
+    p = float(np.abs(y).max()) if len(y) else 0.
+    return y * (.98 / p) if p > .98 else y
 
 
 @dataclass
@@ -37,7 +55,8 @@ def encode_text(text, lang="vi"):
     """-> (token ids, word index of each id, words)"""
     if lang in ESPEAK_LANGS: ids = espeak_ids(text, lang); return ids, [0] * len(ids), [text]
     from may_kokoro.tokens import encode_ids_words
-    return encode_ids_words(text, lang)
+    ids, wof, words = encode_ids_words(short_years(text) if lang == "vi" else text, lang)
+    return ids, wof, words
 
 
 def result(text, enc, out, offset=0.0):
@@ -62,18 +81,19 @@ class Batcher:
         return f
 
     def _loop(self):
-        from bambu_batch import synth_batch
         while True:
             with self.cv:
                 while not self.heap: self.cv.wait()
                 g = [heapq.heappop(self.heap) for _ in range(min(self.max_batch, len(self.heap)))]
             g = [x for x in g if x[5].set_running_or_notify_cancel()]
             if not g: continue
-            try:
-                out = synth_batch(self.s.m, self.s.smp, [x[2] for x in g], torch.stack([self.s.voices[x[3]] for x in g]), fp16=True, speed=[float(x[4]) for x in g], return_dur=True)
-                for x, y in zip(g, out): x[5].set_result(y)
-            except Exception as e:
-                for x in g: x[5].set_exception(e)
+            packs = {}
+            for x in g: packs.setdefault(self.s.pack[x[3]], []).append(x)      # still the most urgent sentence first
+            for q, g in packs.items():
+                try:
+                    for x, y in zip(g, self.s.read(q, [x[2] for x in g], [x[3] for x in g], [float(x[4]) for x in g])): x[5].set_result(y)
+                except Exception as e:
+                    for x in g: x[5].set_exception(e)
 
 
 class ConvSTFT(torch.nn.Module):
@@ -106,57 +126,79 @@ class ConvSTFT(torch.nn.Module):
 
 
 class BambuServer:
-    def __init__(self, ckpt, config, voices_dir, compile=True, device="cuda"):
+    def __init__(self, ckpt, config, voices_dir, compile=True, device="cuda", packs=True):
+        """packs=False: only the ten v1 voices, even if the v1.2 files are there"""
         import yaml
         ckpt, config, voices_dir = (str(Path(p).resolve()) for p in (ckpt, config, voices_dir))
-        cwd = os.getcwd(); os.chdir(ST2)
-        from models import build_model, load_ASR_models, load_F0_models, load_checkpoint
-        from Utils.PLBERT.util import load_plbert
-        from utils import recursive_munch
-        from Modules.diffusion.sampler import DiffusionSampler, ADPM2Sampler, KarrasSchedule
-        cfg = yaml.safe_load(open(config))
-        self.has_diffusion = not ckpt.endswith(".safetensors")
-        if self.has_diffusion:
-            m = build_model(recursive_munch(cfg["model_params"]), load_ASR_models(cfg["ASR_path"], cfg["ASR_config"]),
-                            load_F0_models(cfg["F0_path"]), load_plbert(cfg["PLBERT_dir"]))
-            m, _, _, _ = load_checkpoint(m, None, ckpt)
-        else:                                     # bambu-breeze-v1-fp16.safetensors: the five inference blocks only, no other file needed
-            from safetensors.torch import load_file
-            m = build_model(recursive_munch(cfg["model_params"]), None, None, load_plbert(cfg["PLBERT_dir"])); W = load_file(ckpt)
-            for k in ("bert", "bert_encoder", "predictor", "decoder", "text_encoder"):
-                m[k].load_state_dict({n[len(k) + 1:]: v for n, v in W.items() if n.startswith(k + ".")}, strict=True)
-        os.chdir(cwd)
-        for k in ["text_aligner", "pitch_extractor", "mpd", "msd", "wd", "style_encoder", "predictor_encoder"]: m.pop(k, None)
-        for k in m:
-            m[k].eval().to(device)
-            for p in m[k].parameters(): p.requires_grad_(False)
-        for mod in m.decoder.modules():
-            if hasattr(mod, "stft") and mod.stft.__class__.__name__ == "TorchSTFT": mod.stft = ConvSTFT(mod.stft).to(device)
-            if isinstance(getattr(mod, "upsample_scale", None), np.generic): mod.upsample_scale = mod.upsample_scale.item()
-            if isinstance(mod, torch.nn.Upsample) and isinstance(mod.scale_factor, np.generic): mod.scale_factor = float(mod.scale_factor)
+        self.cfg, self.dev, self.lock = yaml.safe_load(open(config)), device, threading.RLock(); self.has_diffusion = not ckpt.endswith(".safetensors")
         if compile and device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 7:
             compile = False                       # triton (torch.compile backend) needs compute capability >= 7.0
+        self.m = self._blocks(ckpt, compile); self.ms = {"v1": self.m}
+        from Modules.diffusion.sampler import DiffusionSampler, ADPM2Sampler, KarrasSchedule
+        self.smp = DiffusionSampler(self.m.diffusion.diffusion, sampler=ADPM2Sampler(), sigma_schedule=KarrasSchedule(sigma_min=0.0001, sigma_max=3.0, rho=9.0), clamp=False)
+        info = Path(voices_dir) / "voices.json"; info = {v["id"]: v for v in json.load(open(info, encoding="utf8"))} if info.exists() else {}
+        self.pack = {p.stem: info.get(p.stem, {}).get("pack", "v1") for p in Path(voices_dir).glob("*.npy")}; self.lang = {v: info.get(v, {}).get("lang", "vi") for v in self.pack}
+        for q, f in PACKS.items():
+            f = Path(ckpt).parent / f
+            if packs and f.exists() and q in self.pack.values():
+                self.ms[q] = self._blocks(str(f), compile)
+        self.pack = {v: q for v, q in self.pack.items() if q in self.ms}
+        self.voices = {v: torch.from_numpy(np.load(Path(voices_dir) / f"{v}.npy")).to(device) for v in self.pack}
+
+    def _build(self, asr=False):
+        """empty model; StyleTTS2 finds its own files relative to its folder"""
+        cwd = os.getcwd(); os.chdir(ST2); cfg = self.cfg
+        try:
+            from models import build_model, load_ASR_models, load_F0_models
+            from Utils.PLBERT.util import load_plbert
+            from utils import recursive_munch
+            return build_model(recursive_munch(cfg["model_params"]), load_ASR_models(cfg["ASR_path"], cfg["ASR_config"]) if asr else None, load_F0_models(cfg["F0_path"]) if asr else None, load_plbert(cfg["PLBERT_dir"]))
+        finally: os.chdir(cwd)
+
+    def _blocks(self, ckpt, compile=False):
+        if ckpt.endswith(".safetensors"):         # the five inference blocks only, no other file needed
+            from safetensors.torch import load_file
+            m = self._build(); W = load_file(ckpt)
+            for k in ("bert", "bert_encoder", "predictor", "decoder", "text_encoder"):
+                m[k].load_state_dict({n[len(k) + 1:]: v for n, v in W.items() if n.startswith(k + ".")}, strict=True)
+            if "token_table" in W: m.text_encoder = WithTable(m.text_encoder, W["token_table"])
+        else:
+            m = self._build(asr=True); from models import load_checkpoint; m, _, _, _ = load_checkpoint(m, None, ckpt)
+        for k in ["text_aligner", "pitch_extractor", "mpd", "msd", "wd", "style_encoder", "predictor_encoder"]: m.pop(k, None)
+        for k in m:
+            m[k].eval().to(self.dev)
+            for p in m[k].parameters(): p.requires_grad_(False)
+        for mod in m.decoder.modules():
+            if hasattr(mod, "stft") and mod.stft.__class__.__name__ == "TorchSTFT": mod.stft = ConvSTFT(mod.stft).to(self.dev)
+            if isinstance(getattr(mod, "upsample_scale", None), np.generic): mod.upsample_scale = mod.upsample_scale.item()
+            if isinstance(mod, torch.nn.Upsample) and isinstance(mod.scale_factor, np.generic): mod.scale_factor = float(mod.scale_factor)
         if compile:
             from bambu_batch import compile_blocks
             compile_blocks(m)
-        self.m, self.dev = m, device
-        self.smp = DiffusionSampler(m.diffusion.diffusion, sampler=ADPM2Sampler(), sigma_schedule=KarrasSchedule(sigma_min=0.0001, sigma_max=3.0, rho=9.0), clamp=False)
-        self.voices = {p.stem: torch.from_numpy(np.load(p)).to(device) for p in Path(voices_dir).glob("*.npy")}
+        return m
+
+    def read(self, pack, ids, voices, speed=1.0, return_dur=True, diffusion=False):
+        """Sentences of one pack in one GPU pass -> [(audio, frames per token, samples per frame)]"""
+        from bambu_batch import synth_batch
+        with self.lock:                           # bambu_batch keeps the lengths of the current batch in one place
+            out = synth_batch(self.ms[pack], self.smp, ids, torch.stack([self.voices[v] for v in voices]), diffusion=diffusion, fp16=True, speed=speed, return_dur=True, tail=TAIL.get(pack, 0))
+        return [(fit(np.asarray(y)), d, h) for y, d, h in out]
 
     def warm_up(self, log=print):
         """Once, before serving: compile for common batch sizes. Takes a few minutes and about doubles the batch speed."""
         from bambu_batch import warm_up
-        warm_up(self.m, self.smp, torch.stack(list(self.voices.values())), log=log)
+        for q, m in self.ms.items(): warm_up(m, self.smp, torch.stack([self.voices[v] for v in self.voices if self.pack[v] == q]), log=log)
 
     @property
     def batcher(self):
         if not hasattr(self, "_batcher"): self._batcher = Batcher(self)
         return self._batcher
 
-    def stream(self, text, voice, lang="vi", speed=1.0):
-        """Yields one Result per sentence, so playback can start after the first one. Callers in different threads share the GPU."""
+    def stream(self, text, voice, lang=None, speed=1.0):
+        """Yields one Result per sentence, so playback can start after the first one. Callers in different threads share the GPU.
+        lang: the language of the voice unless given."""
         from text_tools import split_sentences
-        at, end = 0.0, None
+        lang = self._lang(voice, lang); at, end = 0.0, None
         for piece in split_sentences(text, lang):
             enc = encode_text(piece, lang)
             if not enc[0]: continue
@@ -164,19 +206,22 @@ class BambuServer:
             d = len(res.audio) / SR; end = (end or time.monotonic()) + d; at += d
             yield res
 
-    def speak(self, texts, voices, lang="vi", bucket=48, diffusion=False):
+    def _lang(self, voice, lang):
+        lang = lang or self.lang[voice]
+        if self.pack[voice] == "en12" and lang != "en": raise ValueError(f"{voice} is an English voice: it reads lang='en' only")
+        return lang
+
+    def speak(self, texts, voices, lang=None, bucket=48, diffusion=False):
         """Reads up to `bucket` sentences in one GPU pass, sorted by length. Every sentence comes out as if it were read alone.
-        Each voice reads with its own fixed style vector, as Kokoro does; diffusion=True samples a new style per sentence
-        instead, which reads faster and drops pauses."""
+        lang: the language of each voice unless given. Each voice reads with its own fixed style vector, as Kokoro does; diffusion=True
+        samples a new style per sentence instead (v1 voices only), which reads faster and drops pauses."""
         if diffusion and not self.has_diffusion: raise ValueError("the fp16 file has no style diffusion block: use weights/bambu.pth for diffusion=True")
-        from may_kokoro.tokens import encode_ids
-        from bambu_batch import synth_batch
-        enc = espeak_ids if lang in ESPEAK_LANGS else encode_ids
-        ids = [enc(t, lang) for t in texts]; R = torch.stack([self.voices[v] for v in voices])
-        order = sorted(range(len(ids)), key=lambda k: len(ids[k])); out = [None] * len(ids)
-        for i in range(0, len(order), bucket):
-            g = order[i:i + bucket]
-            for k, y in zip(g, synth_batch(self.m, self.smp, [ids[k] for k in g], R[g], diffusion=diffusion, fp16=True)): out[k] = y.numpy()
+        ids = [encode_text(t, self._lang(v, lang))[0] for t, v in zip(texts, voices, strict=True)]; out = [None] * len(ids)
+        for q in dict.fromkeys(self.pack[v] for v in voices):
+            order = sorted((k for k in range(len(ids)) if self.pack[voices[k]] == q), key=lambda k: len(ids[k]))
+            for i in range(0, len(order), bucket):
+                g = order[i:i + bucket]
+                for k, y in zip(g, self.read(q, [ids[k] for k in g], [voices[k] for k in g], diffusion=diffusion and q == "v1")): out[k] = y[0]
         return out
 
 
