@@ -16,7 +16,7 @@
 - **Small.** 82M parameters. Runs on a laptop CPU, faster than real time.
 - **Vietnamese first.** Full tones, with voices from the North, Central Vietnam and the South.
 - **Reads what you write.** Numbers, dates, prices, units and formulas, as people say them.
-- **Nine languages.** Vietnamese, English, Chinese, Japanese, Spanish, French, Italian, Portuguese and Hindi.
+- **Seven languages.** Vietnamese, English, Chinese, Japanese, Spanish, Italian and Portuguese.
 - **Mixes languages.** English words inside a Vietnamese sentence, no switching.
 - **Serves many.** 128 real-time streams on one RTX 3060.
 - **Open.** Apache-2.0, with an OpenAI-compatible server included.
@@ -58,7 +58,7 @@ for i, w in enumerate(wavs):
     sf.write(f"out_{i}.wav", w, 24000)
 ```
 
-The language follows the voice: a `vi_` voice reads Vietnamese, with any English words in it, and an `en_` voice reads English. For another language with a `vi_` voice, add `lang=`: `"en"`, `"zh"`, `"ja"`, or through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
+The language follows the voice: a `vi_` voice reads Vietnamese, with any English words in it, and an `en_` voice reads English. For another language with a `vi_` voice, add `lang=`: `"en"`, `"zh"`, `"ja"`, or through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"it"`, `"pt"`.
 
 Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` takes a list of sentences and reads them in one GPU pass. Each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
 
