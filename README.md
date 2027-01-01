@@ -9,7 +9,7 @@
 - 🤗 **Model and weights:** [Achilles822/bambu-breeze](https://huggingface.co/Achilles822/bambu-breeze)
 - 🎧 **Listen:** [voices](https://huggingface.co/Achilles822/bambu-breeze/blob/main/VOICES.md), [other languages](https://huggingface.co/Achilles822/bambu-breeze/blob/main/SAMPLES.md)
 
-<p align="center"><a href="https://huggingface.co/Achilles822/bambu-breeze/resolve/main/assets/bambu-breeze-film.mp4"><img src="assets/film.jpg" width="720" alt="Watch the Bambu Breeze film, one minute"></a></p>
+<p align="center"><a href="https://huggingface.co/Achilles822/bambu-breeze/resolve/main/assets/bambu-breeze-film.mp4"><img src="assets/film.jpg" width="720" alt="Watch the Bambu Gale film, one minute"></a></p>
 
 ### What makes it Breeze
 
