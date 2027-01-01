@@ -16,6 +16,7 @@
 - **Small.** 82M parameters. Runs on a laptop CPU, faster than real time.
 - **Vietnamese first.** Full tones, with voices from the North, Central Vietnam and the South.
 - **Reads what you write.** Numbers, dates, prices, units and formulas, as people say them.
+- **Nine languages.** Vietnamese, English, Chinese, Japanese, Spanish, French, Italian, Portuguese and Hindi.
 - **Mixes languages.** English words inside a Vietnamese sentence, no switching.
 - **Serves many.** 128 real-time streams on one RTX 3060.
 - **Open.** Apache-2.0, with an OpenAI-compatible server included.
@@ -32,14 +33,14 @@ Good for assistants, news, reading apps and phone lines.
 
 ### New voices
 
-**More voices. Same small model.** 28 voices in all: the North, the South, the first from Central Vietnam, and six that speak English.
+**More voices. Same small model.** 28 voices in all: the North, the South, the first from Central Vietnam, and six that speak English. An Nhiên, Nhật Minh and Hoàng Long come in two readings, the first and the new one.
 
 | Voices | File | Size |
 | ------ | ---- | ---- |
 | 12 Vietnamese | [`weights/bambu-breeze-v1.2-vi.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1.2-vi.safetensors?download=true) | 270.1 MB |
 | 6 English | [`weights/bambu-breeze-v1.2-en.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1.2-en.safetensors?download=true) | 196.2 MB |
 
-Put the files in `weights/`, next to the first file, and the voices appear. They run on an NVIDIA GPU. The English voices read English only.
+Put the files in `weights/`, next to the first file, and the voices appear. They run on an NVIDIA GPU. The Vietnamese voices read all nine languages, the English voices read English.
 
 ```py
 wavs = tts.speak(["Wait, what do you mean, she's gone?", "Chào bạn, rất vui được gặp bạn."], ["en_nu1", "vi_nu7_nam"])

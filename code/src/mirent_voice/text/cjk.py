@@ -16,6 +16,7 @@ context labels (what misaki-ja / Kokoro use), Tokyo-type H/L from accent type an
 from __future__ import annotations
 
 import re
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -105,10 +106,20 @@ class _Builder:
         return e
 
 
+_ZH_LOCK = threading.Lock()
+
+
 @lru_cache(maxsize=1)
-def _zh():
+def _zh_load():
+    import jieba.posseg as psg
     from .zh_vendor.zh_frontend import ZHFrontend
-    return ZHFrontend()
+    fe = ZHFrontend(); psg.lcut("你好")      # loads the jieba tables too
+    return fe
+
+
+def _zh():
+    with _ZH_LOCK:                           # two first readings at once would load the dictionaries over each other
+        return _zh_load()
 
 
 def zh_syllables(text: str):
