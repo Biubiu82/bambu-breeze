@@ -23,28 +23,27 @@
 
 Good for assistants, news, reading apps and phone lines.
 
+### Which one do I need?
+
+| I want | Use | Voices | Size |
+| ------ | --- | ------ | ---- |
+| just to try it | the [demo](https://huggingface.co/spaces/Achilles822/bambu-demo), nothing to install | 25 | |
+| all the voices, on an NVIDIA GPU | **GPU version** | 25 | 629.9 MB |
+| to run without a GPU | **CPU version** | 10 | 325.2 MB |
+| to fine-tune | **full checkpoint** | 10 | 762.5 MB |
+| English with emotion | [Bambu Gale](https://huggingface.co/Achilles822/bambu-gale), hosted by Bambu Labs | 25 | |
+
+The CPU version and the full checkpoint have the first ten voices. An Nhiên, Nhật Minh and Hoàng Long have been retrained since: same name, same id, and the GPU version uses the new reading.
+
 ### Download
 
-| Version | Runs on | File (click to download) | Size |
-| ------- | ------- | ------------------------ | ---- |
-| **bambu-breeze-v1** (full) | NVIDIA GPU | [`weights/bambu.pth`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu.pth?download=true) | 762.5 MB |
-| **bambu-breeze-v1-fp16** | NVIDIA GPU | [`weights/bambu-breeze-v1-fp16.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1-fp16.safetensors?download=true) | 163.6 MB |
-| **bambu-breeze-v1-onnx** | CPU, no PyTorch | [`onnx/bambu_bert.onnx`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_bert.onnx?download=true)<br>[`onnx/bambu_synth.onnx`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_synth.onnx?download=true) | 23.1 MB<br>302.1 MB |
+| Version | Files | Size |
+| ------- | ----- | ---- |
+| **GPU** | [`weights/bambu-breeze-v1-fp16.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1-fp16.safetensors?download=true)<br>[`weights/bambu-breeze-vi.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-vi.safetensors?download=true)<br>[`weights/bambu-breeze-en.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-en.safetensors?download=true) | 163.6 MB, the first voices<br>270.1 MB, 12 Vietnamese voices: 9 new, 3 retrained<br>196.2 MB, 6 English voices |
+| **CPU** | [`onnx/bambu_bert.onnx`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_bert.onnx?download=true)<br>[`onnx/bambu_synth.onnx`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/onnx/bambu_synth.onnx?download=true) | 23.1 MB<br>302.1 MB |
+| **Full checkpoint** | [`weights/bambu.pth`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu.pth?download=true) | 762.5 MB |
 
-### New voices
-
-**More voices. Same small model.** 28 voices in all: the North, the South, the first from Central Vietnam, and six that speak English. An Nhiên, Nhật Minh and Hoàng Long come in two readings, the first and the new one.
-
-| Voices | File | Size |
-| ------ | ---- | ---- |
-| 12 Vietnamese | [`weights/bambu-breeze-v1.2-vi.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1.2-vi.safetensors?download=true) | 270.1 MB |
-| 6 English | [`weights/bambu-breeze-v1.2-en.safetensors`](https://huggingface.co/Achilles822/bambu-breeze/resolve/main/weights/bambu-breeze-v1.2-en.safetensors?download=true) | 196.2 MB |
-
-Put the files in `weights/`, next to the first file, and the voices appear. They run on an NVIDIA GPU. The Vietnamese voices read all nine languages, the English voices read English.
-
-```py
-wavs = tts.speak(["Wait, what do you mean, she's gone?", "Chào bạn, rất vui được gặp bạn."], ["en_nu1", "vi_nu7_nam"])
-```
+On a GPU, the first file is always needed; the other two add their voices.
 
 ### Usage
 
@@ -52,8 +51,7 @@ Get the code and the weights, install the dependencies, then call `BambuServer` 
 
 ```sh
 git clone https://github.com/Biubiu82/bambu-breeze && cd bambu-breeze
-hf download Achilles822/bambu-breeze weights/bambu-breeze-v1-fp16.safetensors --local-dir .           # GPU
-hf download Achilles822/bambu-breeze weights/bambu-breeze-v1.2-vi.safetensors weights/bambu-breeze-v1.2-en.safetensors --local-dir .   # GPU, the 18 new voices
+hf download Achilles822/bambu-breeze weights/bambu-breeze-v1-fp16.safetensors weights/bambu-breeze-vi.safetensors weights/bambu-breeze-en.safetensors --local-dir .   # GPU, all 25 voices
 hf download Achilles822/bambu-breeze onnx/bambu_bert.onnx onnx/bambu_synth.onnx --local-dir .   # CPU
 ```
 
@@ -73,9 +71,9 @@ for i, w in enumerate(wavs):
     sf.write(f"out_{i}.wav", w, 24000)
 ```
 
-Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` takes a list of sentences and reads them in one GPU pass. Each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
+The language follows the voice: a `vi_` voice reads Vietnamese, with any English words in it, and an `en_` voice reads English. For another language with a `vi_` voice, add `lang=`: `"en"`, `"zh"`, `"ja"`, or through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
 
-Other languages: `lang="en"`, `"zh"`, `"ja"`, and through espeak-ng (`pip install phonemizer`, `apt install espeak-ng`) `"es"`, `"fr"`, `"it"`, `"pt"`, `"hi"`.
+Text first goes through a Vietnamese normalizer (numbers, dates, units, currencies, abbreviations, chemistry and math formulas), then through [sea-g2p](https://pypi.org/project/sea-g2p/) to IPA with tone tokens. `speak` takes a list of sentences and reads them in one GPU pass. Each voice uses its own fixed style vector. For longer text, `split_sentences` in `code/text_tools.py` returns the pieces to pass to it, and keeps very short sentences together with the next one.
 
 On a CPU, without PyTorch:
 
@@ -114,12 +112,26 @@ with client.audio.speech.with_streaming_response.create(
 | default | 24 | 0.28 s | 0.43 s |
 | `--fast` | 80 | 0.23 s | 0.46 s |
 
+These are callers over HTTP, each waiting for its first sound. The 128 streams under [Speed](#speed) are a different count: sound made in real time on the GPU, without HTTP.
+
 - Formats: `mp3`, `opus`, `aac`, `flac`, `wav`, `pcm`, and `ulaw` / `alaw` (G.711, 8 kHz) for telephone lines.
 - `POST /v1/audio/timestamps` also returns the predicted time of every word.
 - Set `BAMBU_API_KEY` to require a key.
 - `code/llm_voice.py` is an example that speaks the answer of Claude or ChatGPT while it is being written.
 
-### Evaluation (v1.0)
+### Quality
+
+Word error rate on [FLEURS](https://huggingface.co/datasets/google/fleurs), 347 sentences per language, counted when two speech recognizers both mark the word wrong. Lower is better.
+
+| | Bambu Breeze | Human recordings, same sentences |
+| - | ------------ | -------------------------------- |
+| New Vietnamese voices | **1.48%** | 2.73% |
+| First ten voices | **1.40%** | 2.73% |
+| English voices | **1.29%** | 2.16% |
+
+FLEURS is read by volunteers in rooms with noise, while Bambu's audio is clean. So this says Bambu is easy to understand, not that it reads better than people.
+
+<details><summary>First evaluation, v1.0, with both recognizers</summary>
 
 [FLEURS](https://huggingface.co/datasets/google/fleurs) Vietnamese test set: 347 sentences, 10,896 words. Bambu reads every sentence twice (2 seeds, voices rotating over all 10). The real FLEURS recordings of the same sentences are scored the same way. Text is normalized before scoring (numbers to words, punctuation removed). Two ASR models transcribe the audio; the consensus row counts a word as wrong only when both models mark it wrong.
 
@@ -131,9 +143,25 @@ with client.audio.speech.with_streaming_response.create(
 
 FLEURS recordings are read by volunteers and carry room noise, while Bambu's audio is clean, so a lower WER means ASR models understand Bambu at least as well as real speech; it does not mean Bambu reads better than people. Most remaining Bambu errors are foreign names and codes such as "802.11n".
 
-### Versions
+</details>
 
-| | bambu-breeze-v1 | -fp16 | -onnx |
+### Speed
+
+| | GPU version | CPU version |
+| - | ----------- | ----------- |
+| Measured on | one RTX 3060 | 4 threads of an AMD EPYC 7662 |
+| Time for a 20-word sentence | about 0.13 s | 2.7 s |
+| Faster than real time | about 40 to 50× | 2.3× |
+| Memory | 1.24 GB VRAM, all voices | 737 MB RAM |
+| Loading | 8.8 s, all voices | 1.04 s |
+
+**Many listeners at once:** one RTX 3060 keeps up with **128 real-time streams**, using 4.62 GB VRAM (v1.1, PyTorch 2.8; another RTX 3060, running at 1.3 GHz, stayed below 96). `speak` puts up to 48 sentences in one GPU pass, and every sentence comes out as if it were read alone: in a mix of 48 short and long sentences, 47 have exactly the same length as when read one by one, and the number of pauses is the same.
+
+For this speed, call `tts.warm_up()` once before serving. It compiles the model with `torch.compile`, takes 2 to 3 minutes and needs a C compiler (`apt install build-essential`). Without it, one RTX 3060 keeps up with 48 to 64 streams.
+
+<details><summary>All measurements</summary>
+
+| First ten voices | Full checkpoint | GPU | CPU |
 | - | ----- | ---------- | ---------- |
 | Runs on | NVIDIA GPU | NVIDIA GPU | CPU |
 | Weights stored as | 32-bit | 16-bit | 32-bit |
@@ -145,9 +173,9 @@ FLEURS recordings are read by volunteers and carry room noise, while Bambu's aud
 | Load time | 6.5 s | 5.8 s | 1.04 s |
 | WER on FLEURS (both ASRs) | 1.45% | 1.49% | 1.46% |
 
-Measured on one RTX 3060 and, for -onnx, 4 threads of an AMD EPYC 7662, one sentence at a time, median of 30 (GPU) or 10 (CPU) runs. WER here is one reading of the 347 sentences per version, same voices.
+Measured on one RTX 3060 and, for the CPU, 4 threads of an AMD EPYC 7662, one sentence at a time, median of 30 (GPU) or 10 (CPU) runs. WER here is one reading of the 347 sentences per version, same voices.
 
-| -onnx, CPU threads | 1 | 2 | 4 | 8 |
+| CPU threads | 1 | 2 | 4 | 8 |
 | ----------------------- | - | - | - | - |
 | Time for a 20-word sentence | 5152 ms | 2973 ms | 2677 ms | 3664 ms |
 | Speed vs real time | 1.2× | 2.1× | 2.3× | 1.7× |
@@ -162,11 +190,9 @@ Measured on one RTX 3060 and, for -onnx, 4 threads of an AMD EPYC 7662, one sent
 | WER on FLEURS (both ASRs) | 1.40% | 1.48% | 1.29% |
 | Human recordings, same sentences | 2.73% | 2.73% | 2.16% |
 
-All 28 voices load together in 8.8 s and take 1.24 GB VRAM. WER is one reading of 347 sentences per column, in Vietnamese or English.
+WER is one reading of 347 sentences per column, in Vietnamese or English.
 
-**Many listeners at once:** one RTX 3060 keeps up with **128 real-time streams**, using 4.62 GB VRAM (v1.1, PyTorch 2.8; another RTX 3060, running at 1.3 GHz, stayed below 96). `speak` puts up to 48 sentences in one GPU pass, and every sentence comes out as if it were read alone: in a mix of 48 short and long sentences, 47 have exactly the same length as when read one by one, and the number of pauses is the same.
-
-For this speed, call `tts.warm_up()` once before serving. It compiles the model with `torch.compile`, takes 2 to 3 minutes and needs a C compiler (`apt install build-essential`). Without it, one RTX 3060 keeps up with 48 to 64 streams.
+</details>
 
 ### Limitations
 

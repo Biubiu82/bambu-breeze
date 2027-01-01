@@ -18,8 +18,8 @@ sys.path[:0] = [str(ST2), str(ROOT / "code" / "src"), str(ROOT / "code"), str(RO
 from text_tools import short_years
 
 SR, SPACE_ID = 24000, 16                          # 16 = " " in Kokoro's vocabulary
-# v1.2 files, looked for next to the v1 weights. voices.json says which one a voice needs ("pack"); without the file the voice is left out.
-PACKS = {"vi12": "bambu-breeze-v1.2-vi.safetensors", "en12": "bambu-breeze-v1.2-en.safetensors"}
+# Files of the newer voices, looked for next to the v1 weights. voices.json says which one a voice needs ("pack"); without the file the voice is left out.
+PACKS = {"vi12": "bambu-breeze-vi.safetensors", "en12": "bambu-breeze-en.safetensors"}
 
 TAIL = {"v1": 6, "vi12": 8, "en12": 8}                   # see synth_batch
 
@@ -127,7 +127,7 @@ class ConvSTFT(torch.nn.Module):
 
 class BambuServer:
     def __init__(self, ckpt, config, voices_dir, compile=True, device="cuda", packs=True):
-        """packs=False: only the ten v1 voices, even if the v1.2 files are there"""
+        """packs=False: only the ten v1 voices, even if the newer files are there"""
         import yaml
         ckpt, config, voices_dir = (os.path.abspath(p) for p in (ckpt, config, voices_dir))
         self.cfg, self.dev, self.lock = yaml.safe_load(open(config)), device, threading.RLock(); self.has_diffusion = not ckpt.endswith(".safetensors")
@@ -137,13 +137,16 @@ class BambuServer:
         from Modules.diffusion.sampler import DiffusionSampler, ADPM2Sampler, KarrasSchedule
         self.smp = DiffusionSampler(self.m.diffusion.diffusion, sampler=ADPM2Sampler(), sigma_schedule=KarrasSchedule(sigma_min=0.0001, sigma_max=3.0, rho=9.0), clamp=False)
         info = Path(voices_dir) / "voices.json"; info = {v["id"]: v for v in json.load(open(info, encoding="utf8"))} if info.exists() else {}
-        self.pack = {p.stem: info.get(p.stem, {}).get("pack", "v1") for p in Path(voices_dir).glob("*.npy")}; self.lang = {v: info.get(v, {}).get("lang", "vi") for v in self.pack}
+        new = {v: i["new"] for v, i in info.items() if "new" in i}; packs_of = {n["id"]: n["pack"] for n in new.values()}      # retrained voices: same id, new reading
+        self.pack = {p.stem: packs_of.get(p.stem) or info.get(p.stem, {}).get("pack", "v1") for p in Path(voices_dir).glob("*.npy")}; self.lang = {v: info.get(v, {}).get("lang", "vi") for v in self.pack}
         for q, f in PACKS.items():
             f = Path(ckpt).parent / f
             if packs and f.exists() and q in self.pack.values():
                 self.ms[q] = self._blocks(str(f), compile)
         self.pack = {v: q for v, q in self.pack.items() if q in self.ms}
         self.voices = {v: torch.from_numpy(np.load(Path(voices_dir) / f"{v}.npy")).to(device) for v in self.pack}
+        for v, n in new.items():                  # without the new weights the first reading stays
+            if n["id"] in self.voices: self.voices[v], self.pack[v] = self.voices[n["id"]], self.pack[n["id"]]
 
     def _build(self, asr=False):
         """empty model; StyleTTS2 finds its own files relative to its folder"""

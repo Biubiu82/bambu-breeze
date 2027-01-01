@@ -4,21 +4,33 @@
   "name": "An Nhiên",
   "gender": "F",
   "region": "Bac",
-  "label": "Nữ, miền Bắc"
+  "label": "Nữ, miền Bắc",
+  "new": {
+   "id": "vi_nu2_bac_v2",
+   "pack": "vi12"
+  }
  },
  {
   "id": "vi_nam1_bac",
   "name": "Nhật Minh",
   "gender": "M",
   "region": "Bac",
-  "label": "Nam, miền Bắc"
+  "label": "Nam, miền Bắc",
+  "new": {
+   "id": "vi_nam1_bac_v2",
+   "pack": "vi12"
+  }
  },
  {
   "id": "vi_nam10_bac",
   "name": "Hoàng Long",
   "gender": "M",
   "region": "Bac",
-  "label": "Nam, miền Bắc"
+  "label": "Nam, miền Bắc",
+  "new": {
+   "id": "vi_nam10_bac_v2",
+   "pack": "vi12"
+  }
  },
  {
   "id": "vi_nu1_bac",
@@ -68,30 +80,6 @@
   "gender": "M",
   "region": "Nam",
   "label": "Nam, miền Nam"
- },
- {
-  "id": "vi_nam10_bac_v2",
-  "name": "Hoàng Long (new)",
-  "gender": "M",
-  "region": "Bac",
-  "label": "Nam, miền Bắc",
-  "pack": "vi12"
- },
- {
-  "id": "vi_nam1_bac_v2",
-  "name": "Nhật Minh (new)",
-  "gender": "M",
-  "region": "Bac",
-  "label": "Nam, miền Bắc",
-  "pack": "vi12"
- },
- {
-  "id": "vi_nu2_bac_v2",
-  "name": "An Nhiên (new)",
-  "gender": "F",
-  "region": "Bac",
-  "label": "Nữ, miền Bắc",
-  "pack": "vi12"
  },
  {
   "id": "vi_nu10_bac",
