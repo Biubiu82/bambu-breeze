@@ -46,7 +46,9 @@ app = FastAPI(title="Bambu Breeze, OpenAI-compatible")
 
 def _engine(conn, ck, fast, max_batch):
     """The model lives in its own process, so that requests and the GPU loop do not wait for each other's Python."""
-    os.chdir(ROOT); tts = BambuServer(ck, "config.yml", "voices", compile=fast)
+    import torch
+    device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    os.chdir(ROOT); tts = BambuServer(ck, "config.yml", "voices", compile=fast, device=device)
     if fast: tts.warm_up()
     tts.batcher.max_batch = max_batch
     for _ in tts.stream("Xin chào, mình là Bambu. Chúc bạn một ngày vui vẻ nhé!", "vi_nu2_bac"): pass

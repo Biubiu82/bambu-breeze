@@ -43,7 +43,7 @@ hf download Achilles822/bambu-breeze --include "onnx/bambu_bert.onnx" --include 
 ```
 
 ```py
-# pip install torch munch pyyaml "transformers<5" einops einops-exts safetensors librosa soundfile scipy matplotlib pandas sea-g2p jieba
+# pip install torch torchaudio munch pyyaml "transformers<5" einops einops-exts safetensors librosa soundfile scipy matplotlib pandas sea-g2p jieba
 # Chinese and Japanese also need: pip install cn2an pypinyin pypinyin-dict pyopenjtalk-plus
 import sys; sys.path.insert(0, "code")
 from bambu_server import BambuServer
