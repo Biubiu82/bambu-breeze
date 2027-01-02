@@ -131,8 +131,8 @@ class BambuServer:
         import yaml
         ckpt, config, voices_dir = (os.path.abspath(p) for p in (ckpt, config, voices_dir))
         self.cfg, self.dev, self.lock = yaml.safe_load(open(config)), device, threading.RLock(); self.has_diffusion = not ckpt.endswith(".safetensors")
-        if compile and device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 7:
-            compile = False                       # triton (torch.compile backend) needs compute capability >= 7.0
+        if compile and (device == "mps" or device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 7):
+            compile = False                       # triton (torch.compile backend) needs compute capability >= 7.0; on a Mac compiling took over 40 GB
         self.m = self._blocks(ckpt, compile); self.ms = {"v1": self.m}
         from Modules.diffusion.sampler import DiffusionSampler, ADPM2Sampler, KarrasSchedule
         self.smp = DiffusionSampler(self.m.diffusion.diffusion, sampler=ADPM2Sampler(), sigma_schedule=KarrasSchedule(sigma_min=0.0001, sigma_max=3.0, rho=9.0), clamp=False)
